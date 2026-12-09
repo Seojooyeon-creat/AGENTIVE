@@ -31,13 +31,13 @@ src/                 Python 파이프라인
   crawlers/          portal.py · department.py · with_cnu.py
   summarizer.py      Claude 요약 + 키워드 매칭
   database.py        Supabase 접근
-  discord_bot.py     Discord 봇 (Fly.io 상시 실행)
+  discord_bot.py     Discord 봇 (현재 상시 배포 안 함, 로컬 실행용)
 web/                 Next.js 14 웹 (Vercel)
-  src/app/           페이지 + API 라우트 (notices, keywords, push, calendar, account)
+  src/app/           페이지 (notices, calendar, admin) + API 라우트 (notices, keywords, push, reports, feedback, calendar, account)
   public/sw.js       서비스 워커 (웹 푸시)
 tests/               pytest
-supabase_schema.sql  테이블 스키마 (notices, user_keywords, push_subscriptions)
-.github/workflows/   crawl.yml (3시간 주기) · test.yml · fly-deploy.yml
+supabase_schema.sql  테이블 스키마 (notices, user_keywords, push_subscriptions, summary_feedback, notice_reports)
+.github/workflows/   crawl.yml (3시간 주기) · test.yml (pytest + 웹 npm test)
 ```
 
 ## 기술 스택
@@ -48,7 +48,7 @@ supabase_schema.sql  테이블 스키마 (notices, user_keywords, push_subscript
 | AI | Anthropic Claude API |
 | Database | Supabase (PostgreSQL) |
 | Frontend | Next.js 14, React 18, TypeScript, Tailwind CSS, NextAuth (Google OAuth) |
-| Infra | GitHub Actions, Fly.io, Vercel |
+| Infra | GitHub Actions, Vercel |
 
 ## 실행
 
@@ -84,5 +84,4 @@ npm run dev
 ## 배포
 
 - 크롤링: GitHub Actions `crawl.yml` (매 3시간, Secrets에 위 환경변수 등록)
-- Discord 봇: `fly deploy` (Dockerfile, `fly.toml`)
 - 웹: Vercel (`web/` 디렉터리)
