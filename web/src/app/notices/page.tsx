@@ -12,7 +12,7 @@ import KeywordModal from '@/components/KeywordModal'
 import ReportModal from '@/components/ReportModal'
 import { type Notice, CATEGORIES, getCategory } from '@/lib/utils'
 import { useLocalStorage } from '@/lib/useLocalStorage'
-import { Search, RefreshCw, LogIn, Inbox, SlidersHorizontal, Bell } from 'lucide-react'
+import { Search, RefreshCw, LogIn, Inbox, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type StatusTab = '진행중' | '만료됨' | '북마크'
@@ -237,10 +237,6 @@ export default function NoticesPage() {
               <p className="text-sm text-gray-400 mt-0.5">
                 원하는 공지를 선택하고 Google Calendar에 추가하세요.
               </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-gray-400 mt-1">
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span className="hidden sm:block">총 {notices.length}개</span>
             </div>
           </div>
 
