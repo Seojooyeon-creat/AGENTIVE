@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "rm -rf .test-out && tsc src/lib/utils.test.ts --rootDir src --outDir .test-out --module commonjs --target es2020 --esModuleInterop --skipLibCheck && node --test .test-out/lib/utils.test.js"
   },
   "dependencies": {
     "next": "14.2.5",

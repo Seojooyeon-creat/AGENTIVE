@@ -57,3 +57,14 @@ CREATE TABLE IF NOT EXISTS summary_feedback (
     PRIMARY KEY (notice_id, user_id)
 );
 ALTER TABLE summary_feedback ENABLE ROW LEVEL SECURITY;  -- service_role 키만 접근
+
+-- 공지 오류 신고 (웹 공지 카드의 "신고"). 관리자 페이지(/admin)에서 확인.
+CREATE TABLE IF NOT EXISTS notice_reports (
+    id BIGSERIAL PRIMARY KEY,
+    notice_id TEXT NOT NULL REFERENCES notices(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL,         -- 웹 로그인 이메일
+    type TEXT NOT NULL CHECK (type IN ('분류 오류', '요약 오류', '링크 오류', '기타')),
+    message TEXT CHECK (char_length(message) <= 500),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE notice_reports ENABLE ROW LEVEL SECURITY;  -- service_role 키만 접근

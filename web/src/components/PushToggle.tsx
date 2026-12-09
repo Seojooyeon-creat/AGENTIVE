@@ -59,7 +59,7 @@ export default function PushToggle() {
       })
       if (!res.ok) throw new Error((await res.json()).error)
       setState('on')
-      toast.success('알림을 켰어요. 관심 키워드 공지가 올라오면 알려드릴게요.')
+      toast.success('알림을 켰어요. 관심 분야 공지가 올라오면 알려드릴게요.')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '알림을 켜지 못했습니다.')
     } finally {

@@ -53,6 +53,12 @@ export default function Header() {
           >
             공지 목록
           </Link>
+          <Link
+            href="/calendar"
+            className="text-sm font-medium text-gray-600 hover:text-cnu-blue hover:bg-blue-50 px-3 py-2 rounded-lg transition-all"
+          >
+            캘린더
+          </Link>
 
           <div className="ml-2 pl-2 border-l border-gray-200">
             {status === 'loading' ? (
@@ -102,7 +108,7 @@ export default function Header() {
                       className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-xl transition-colors"
                     >
                       <Bell className="w-4 h-4 text-gray-400" />
-                      관심 키워드
+                      관심 분야
                     </button>
                     <button
                       onClick={() => {

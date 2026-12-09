@@ -9,11 +9,13 @@ import FilterBar, { type FilterType } from '@/components/FilterBar'
 import FloatingCalendarBar from '@/components/FloatingCalendarBar'
 import CalendarReviewModal, { type EventDraft } from '@/components/CalendarReviewModal'
 import KeywordModal from '@/components/KeywordModal'
-import { type Notice } from '@/lib/utils'
+import ReportModal from '@/components/ReportModal'
+import { type Notice, CATEGORIES, getCategory } from '@/lib/utils'
+import { useLocalStorage } from '@/lib/useLocalStorage'
 import { Search, RefreshCw, LogIn, Inbox, SlidersHorizontal, Bell } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-type StatusTab = '진행중' | '만료됨'
+type StatusTab = '진행중' | '만료됨' | '북마크'
 
 export default function NoticesPage() {
   const { data: session } = useSession()
@@ -27,6 +29,31 @@ export default function NoticesPage() {
   const [showModal, setShowModal] = useState(false)
   const [showKeywords, setShowKeywords] = useState(false)
   const [myKeywords, setMyKeywords] = useState<string[]>([])
+  const [reportTarget, setReportTarget] = useState<Notice | null>(null)
+  // ponytail: 북마크·읽음은 브라우저 localStorage. 기기 간 동기화 필요하면 DB 테이블로 이동
+  // 북마크는 Notice 통째로 저장 → 목록 fetch(최근 60건) 밖의 오래된 공지도 유지됨
+  const [bookmarks, setBookmarks] = useLocalStorage<Record<string, Notice>>('agentive:bookmarks', {})
+  const [readList, setReadList] = useLocalStorage<string[]>('agentive:read', [])
+  const readIds = useMemo(() => new Set(readList), [readList])
+
+  const toggleBookmark = (n: Notice) =>
+    setBookmarks((prev) => {
+      const next = { ...prev }
+      if (next[n.id]) delete next[n.id]
+      else next[n.id] = n
+      return next
+    })
+  const markRead = (id: string) => setReadList((prev) => (prev.includes(id) ? prev : [...prev, id]))
+
+  const openReport = (n: Notice) => {
+    if (!session) {
+      toast('신고는 로그인이 필요합니다.', {
+        action: { label: '로그인', onClick: () => signIn('google') },
+      })
+      return
+    }
+    setReportTarget(n)
+  }
 
   const today = useMemo(() => {
     const d = new Date()
@@ -94,7 +121,7 @@ export default function NoticesPage() {
 
   const openKeywords = () => {
     if (!session) {
-      toast('관심 키워드 등록은 로그인이 필요합니다.', {
+      toast('관심 분야 설정은 로그인이 필요합니다.', {
         action: { label: '로그인', onClick: () => signIn('google') },
       })
       return
@@ -114,40 +141,43 @@ export default function NoticesPage() {
     return false
   }
 
+  const bookmarkList = useMemo(
+    () => Object.values(bookmarks).sort((a, b) => b.posted_at.localeCompare(a.posted_at)),
+    [bookmarks]
+  )
+
   const statusCounts = useMemo(() => {
     const expired = notices.filter(isExpiredNotice).length
-    return { 진행중: notices.length - expired, 만료됨: expired }
-  }, [notices, today])
+    return { 진행중: notices.length - expired, 만료됨: expired, 북마크: bookmarkList.length }
+  }, [notices, today, bookmarkList])
+
+  // 현재 탭의 공지 (카테고리·검색 필터 전)
+  const base = useMemo(
+    () =>
+      statusTab === '북마크'
+        ? bookmarkList
+        : notices.filter((n) => isExpiredNotice(n) === (statusTab === '만료됨')),
+    [notices, statusTab, today, bookmarkList]
+  )
 
   const filtered = useMemo(() =>
-    notices.filter((n) => {
-      const expired = isExpiredNotice(n)
-      if (statusTab === '진행중' && expired) return false
-      if (statusTab === '만료됨' && !expired) return false
-      const matchFilter =
-        filter === '전체' ||
-        (filter === '비교과' && n.source.startsWith('비교과')) ||
-        (filter === '학과' && n.source.startsWith('학과')) ||
-        (filter === '소프트웨어중심대학사업단' && n.source.startsWith('소중대'))
+    base.filter((n) => {
+      const matchFilter = filter === '전체' || getCategory(n.source)?.label === filter
 
       const q = search.toLowerCase()
       const matchSearch =
         !q || n.title.toLowerCase().includes(q) || (n.summary ?? '').toLowerCase().includes(q)
       return matchFilter && matchSearch
-    }), [notices, filter, search, statusTab, today])
+    }), [base, filter, search])
 
-  const counts = useMemo(() => {
-    const base = notices.filter((n) => {
-      const expired = isExpiredNotice(n)
-      return statusTab === '진행중' ? !expired : expired
-    })
-    return {
-      전체: base.length,
-      비교과: base.filter((n) => n.source.startsWith('비교과')).length,
-      학과: base.filter((n) => n.source.startsWith('학과')).length,
-      소프트웨어중심대학사업단: base.filter((n) => n.source.startsWith('소중대')).length,
-    }
-  }, [notices, statusTab, today])
+  const counts = useMemo(
+    () =>
+      Object.fromEntries([
+        ['전체', base.length],
+        ...CATEGORIES.map((c) => [c.label, base.filter((n) => getCategory(n.source)?.label === c.label).length]),
+      ]) as Record<FilterType, number>,
+    [base]
+  )
 
   const toggleSelect = (id: string) =>
     setSelected((prev) => {
@@ -191,7 +221,8 @@ export default function NoticesPage() {
     }
   }
 
-  const selectedNotices = notices.filter((n) => selected.has(n.id))
+  const selectedNotices = [...notices, ...bookmarkList.filter((b) => !notices.some((n) => n.id === b.id))]
+    .filter((n) => selected.has(n.id))
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50">
@@ -230,7 +261,7 @@ export default function NoticesPage() {
               className="flex items-center gap-2 px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm text-gray-600 hover:bg-white hover:border-gray-300 hover:text-gray-800 transition-all"
             >
               <Bell className="w-4 h-4" />
-              <span className="hidden sm:block">관심 키워드</span>
+              <span className="hidden sm:block">관심 분야</span>
               {myKeywords.length > 0 && (
                 <span className="text-xs px-1.5 py-0.5 rounded-md bg-blue-50 text-cnu-blue font-bold tabular-nums">
                   {myKeywords.length}
@@ -249,7 +280,7 @@ export default function NoticesPage() {
 
           {/* Status Tabs */}
           <div className="flex gap-1 bg-gray-100 p-1 rounded-xl w-fit mb-3">
-            {(['진행중', '만료됨'] as const).map((tab) => (
+            {(['진행중', '만료됨', '북마크'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => { setStatusTab(tab); setSelected(new Set()) }}
@@ -325,10 +356,10 @@ export default function NoticesPage() {
               <Inbox className="w-8 h-8 text-gray-300" />
             </div>
             <p className="text-gray-700 font-semibold text-base mb-1">
-              {search ? '검색 결과가 없습니다.' : '공지사항이 없습니다.'}
+              {search ? '검색 결과가 없습니다.' : statusTab === '북마크' ? '북마크한 공지가 없습니다.' : '공지사항이 없습니다.'}
             </p>
             <p className="text-gray-400 text-sm">
-              {search ? '다른 키워드로 검색해보세요.' : '잠시 후 다시 확인해보세요.'}
+              {search ? '다른 키워드로 검색해보세요.' : statusTab === '북마크' ? '공지 카드의 ☆를 눌러 저장하세요.' : '잠시 후 다시 확인해보세요.'}
             </p>
             {search && (
               <button
@@ -366,6 +397,11 @@ export default function NoticesPage() {
                   myKeywords={myKeywords}
                   rating={ratings[notice.id]}
                   onRate={rate}
+                  bookmarked={!!bookmarks[notice.id]}
+                  onBookmark={toggleBookmark}
+                  read={readIds.has(notice.id)}
+                  onRead={markRead}
+                  onReport={openReport}
                 />
               ))}
             </div>
@@ -382,6 +418,10 @@ export default function NoticesPage() {
 
       {showKeywords && (
         <KeywordModal onClose={() => setShowKeywords(false)} onChange={setMyKeywords} />
+      )}
+
+      {reportTarget && (
+        <ReportModal notice={reportTarget} onClose={() => setReportTarget(null)} />
       )}
 
       {showModal && (

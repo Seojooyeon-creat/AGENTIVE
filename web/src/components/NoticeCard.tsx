@@ -1,7 +1,7 @@
 'use client'
 
 import { type Notice, getSourceMeta, formatDisplayDate, formatPeriod, isExpired } from '@/lib/utils'
-import { ExternalLink, Calendar, Check, Activity, Clock } from 'lucide-react'
+import { ExternalLink, Calendar, Check, Activity, Clock, Star, Flag } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -11,9 +11,16 @@ type Props = {
   myKeywords?: string[]
   rating?: boolean // true 좋았어요, false 별로에요, undefined 미투표
   onRate: (id: string, good: boolean | null) => void
+  bookmarked: boolean
+  onBookmark: (notice: Notice) => void
+  read: boolean
+  onRead: (id: string) => void
+  onReport: (notice: Notice) => void
 }
 
-export default function NoticeCard({ notice, selected, onToggle, myKeywords = [], rating, onRate }: Props) {
+export default function NoticeCard({
+  notice, selected, onToggle, myKeywords = [], rating, onRate, bookmarked, onBookmark, read, onRead, onReport,
+}: Props) {
   const meta = getSourceMeta(notice.source)
   // AI가 이 공지와 관련 있다고 판단한 키워드 중, 내가 등록한 것만 표시
   const hitKeywords = (notice.matched_keywords ?? []).filter((k) => myKeywords.includes(k))
@@ -72,9 +79,19 @@ export default function NoticeCard({ notice, selected, onToggle, myKeywords = []
           ))}
         </div>
 
+        <div className="flex items-center gap-1.5 flex-shrink-0 ml-2">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onBookmark(notice) }}
+          aria-pressed={bookmarked}
+          aria-label={bookmarked ? '북마크 해제' : '북마크'}
+          className="p-0.5 rounded-md text-gray-300 hover:text-amber-400 transition-colors"
+        >
+          <Star className={cn('w-5 h-5', bookmarked && 'fill-amber-400 text-amber-400')} />
+        </button>
         <div
           className={cn(
-            'w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all duration-200 flex-shrink-0 ml-2',
+            'w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all duration-200',
             selected
               ? 'bg-cnu-blue border-cnu-blue shadow-md shadow-blue-300'
               : 'border-gray-200 group-hover:border-cnu-light'
@@ -82,10 +99,12 @@ export default function NoticeCard({ notice, selected, onToggle, myKeywords = []
         >
           {selected && <Check className="w-2.5 h-2.5 text-white stroke-[3]" />}
         </div>
+        </div>
       </div>
 
       {/* Title */}
-      <h3 className="font-semibold text-gray-900 text-sm leading-snug mb-2.5 line-clamp-2">
+      <h3 className={cn('font-semibold text-sm leading-snug mb-2.5 line-clamp-2', read ? 'text-gray-500' : 'text-gray-900')}>
+        {!read && <span className="inline-block w-1.5 h-1.5 rounded-full bg-cnu-light align-middle mr-1.5 mb-0.5" aria-label="안 읽음" />}
         {notice.title}
       </h3>
 
@@ -152,16 +171,26 @@ export default function NoticeCard({ notice, selected, onToggle, myKeywords = []
           <Calendar className="w-3 h-3" />
           <span>{displayDate}</span>
         </div>
+        <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onReport(notice) }}
+          className="flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 transition-colors"
+        >
+          <Flag className="w-3 h-3" />
+          신고
+        </button>
         <a
           href={notice.url}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); onRead(notice.id) }}
           className="flex items-center gap-1 text-xs text-cnu-light hover:text-cnu-blue font-medium transition-colors group/link"
         >
           원문 보기
           <ExternalLink className="w-3 h-3 group-hover/link:scale-110 transition-transform" />
         </a>
+        </div>
       </div>
     </div>
   )

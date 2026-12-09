@@ -65,33 +65,25 @@ export type SourceMeta = {
   badgeClass: string
 }
 
+/** 공지 카테고리. source의 "-" 앞 prefix로 매칭 (크롤러 출처 = src/main.py SOURCE_CONFIGS 키). */
+export const CATEGORIES = [
+  { label: '장학', source: '포털', color: '#2563EB', badgeClass: 'bg-blue-100 text-blue-700 border-blue-200' },
+  { label: '비교과', source: '비교과', color: '#EA580C', badgeClass: 'bg-orange-100 text-orange-700 border-orange-200' },
+  { label: '학과 공지', source: '학과', color: '#059669', badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200' },
+  { label: '소프트웨어중심대학사업단', source: '소중대', color: '#9333EA', badgeClass: 'bg-violet-100 text-violet-700 border-violet-200' },
+] as const
+
+export type CategoryLabel = (typeof CATEGORIES)[number]['label']
+
+export function getCategory(source: string) {
+  return CATEGORIES.find((c) => source.split('-')[0] === c.source)
+}
+
 export function getSourceMeta(source: string): SourceMeta {
-  if (source.startsWith('비교과')) {
-    return {
-      label: '비교과',
-      color: '#7C3AED',
-      badgeClass: 'bg-purple-100 text-purple-700 border-purple-200',
-    }
-  }
-  if (source.startsWith('학과')) {
-    return {
-      label: '학과 공지',
-      color: '#059669',
-      badgeClass: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-    }
-  }
-  if (source.startsWith('소중대')) {
-    return {
-      label: '소프트웨어중심대학사업단',
-      color: '#9B59B6',
-      badgeClass: 'bg-violet-100 text-violet-700 border-violet-200',
-    }
-  }
-  return {
-    label: source,
-    color: '#6B7280',
-    badgeClass: 'bg-gray-100 text-gray-600 border-gray-200',
-  }
+  const c = getCategory(source)
+  if (c) return { label: c.label, color: c.color, badgeClass: c.badgeClass }
+  // 새 크롤러 출처가 CATEGORIES에 없으면 여기로 → 위 목록에 추가할 것
+  return { label: '기타', color: '#6B7280', badgeClass: 'bg-gray-100 text-gray-600 border-gray-200' }
 }
 
 export function isExpired(notice: Notice): boolean {
@@ -168,3 +160,20 @@ export function buildCalendarDrafts(notice: Notice): CalendarDraft[] {
   const { start, end } = parseCalendarDates(notice)
   return [{ notice, title: notice.title, startDate: start, endDate: end }]
 }
+
+/** 신청 기간 [시작, 마감] (YYYY-MM-DD). 한쪽만 있으면 그 하루로, 없으면 date 텍스트에서 파싱. */
+export function getApplyPeriod(notice: Notice): [string, string] | null {
+  const s = notice.apply_start?.slice(0, 10)
+  const e = notice.apply_deadline?.slice(0, 10)
+  if (s || e) return [s ?? e!, e ?? s!]
+  const m = notice.date?.match(
+    /(\d{4})[.\-](\d{1,2})[.\-](\d{1,2}).*?~\s*(\d{4})[.\-](\d{1,2})[.\-](\d{1,2})/
+  )
+  if (!m) return null
+  const iso = (y: string, mo: string, d: string) => `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`
+  return [iso(m[1], m[2], m[3]), iso(m[4], m[5], m[6])]
+}
+
+/** 신고 유형. supabase_schema.sql notice_reports.type CHECK와 맞출 것 */
+export const REPORT_TYPES = ['분류 오류', '요약 오류', '링크 오류', '기타'] as const
+export type ReportType = (typeof REPORT_TYPES)[number]

@@ -1,9 +1,9 @@
 'use client'
 
-import { cn } from '@/lib/utils'
+import { cn, CATEGORIES, type CategoryLabel } from '@/lib/utils'
 
-const FILTERS = ['전체', '비교과', '학과', '소프트웨어중심대학사업단'] as const
-export type FilterType = (typeof FILTERS)[number]
+const FILTERS = ['전체', ...CATEGORIES.map((c) => c.label)] as const
+export type FilterType = '전체' | CategoryLabel
 
 type Props = {
   active: FilterType
